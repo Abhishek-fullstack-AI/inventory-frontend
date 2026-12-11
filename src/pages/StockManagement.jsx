@@ -99,11 +99,21 @@ const handleSubmit = async (e) => {
     return;
   }
 
-  if (
-    movementType === "in" &&
-  (!purchasePrice || Number(purchasePrice) <= 0)
+if (
+  movementType === "in" &&
+  (
+    purchasePrice === "" ||
+    Number(purchasePrice) < 0 ||
+    !Number.isFinite(Number(purchasePrice)) ||
+    (
+      Number(purchasePrice) === 0 &&
+      reason !== "Donation / Free stock"
+    )
+  )
 ) {
-  toast.error("Please enter a valid Purchase Price per Unit.");
+  toast.error(
+    "Please enter a valid Cost per Unit. Zero cost is allowed only for Donation / Free stock."
+  );
   return;
 }
 
@@ -201,6 +211,8 @@ if (
                     onChange={(e) => {
                       setMovementType(e.target.value);
                       setPurchasePrice("");
+                      setReason("");
+                      setSupplier("");
                      }}
                   />
                   Stock In
@@ -213,7 +225,9 @@ if (
                     checked={movementType === "out"}
                     onChange={(e) => {
                        setMovementType(e.target.value);
-                       setPurchasePrice("");
+                       setPurchasePrice("");          
+                      setReason("");
+                      setSupplier("");
                     }}
                   />
                   Stock Out
@@ -270,12 +284,12 @@ if (
             {movementType === "in" && (
   <div>
     <label className="block mb-2 font-medium">
-      Purchase Price per Unit (₹)
+      Cost per Unit (₹)
     </label>
 
     <input
       type="number"
-      min="0.01"
+      min="0"
       step="0.01"
       value={purchasePrice}
       onChange={(e) => setPurchasePrice(e.target.value)}
@@ -309,25 +323,41 @@ if (
 )}
 
             <div>
-              <label className="block mb-2 font-medium">
-                Reason
-              </label>
+           <label className="block mb-2 font-medium">
+  Reason
+</label>
 
-              <select
-                value={reason}
-                onChange={(e) => {setReason(e.target.value);setSupplier("");}}
-                className="w-full border rounded p-2"
-                required
-              >
-                <option value="">Choose a reason</option>
-                <option value="Supplier delivery">
-                  Supplier delivery
-                </option>
-                <option value="Internal use">Internal use</option>
-                <option value="Damaged stock">Damaged stock</option>
-                <option value="Stock correction">Stock correction</option>
-                <option value="Other">Other</option>
-              </select>
+<select
+  value={reason}
+  onChange={(e) => {
+    setReason(e.target.value);
+    setSupplier("");
+  }}
+  className="w-full border rounded p-2"
+  required
+>
+  <option value="">Choose a reason</option>
+
+  {movementType === "in" ? (
+    <>
+      <option value="Supplier delivery">Supplier delivery</option>
+      <option value="Customer return">Customer return</option>
+      <option value="Stock adjustment">Stock adjustment</option>
+      <option value="Transfer in">Transfer in</option>
+      <option value="Opening stock">Opening stock</option>
+      <option value="Donation / Free stock">Donation / Free stock</option>
+      <option value="Production completion">Production completion</option>
+    </>
+  ) : (
+    <>
+      <option value="Internal use">Internal use</option>
+      <option value="Damaged stock">Damaged stock</option>
+      <option value="Stock correction">Stock correction</option>
+      <option value="Transfer out">Transfer out</option>
+      <option value="Other">Other</option>
+    </>
+  )}
+</select>
             </div>
 
             <button

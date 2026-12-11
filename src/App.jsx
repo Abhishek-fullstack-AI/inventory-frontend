@@ -28,6 +28,7 @@ import AddCustomer from "./pages/AddCustomer.jsx";
 import EditCustomer from "./pages/EditCustomer.jsx";
 import SalesManagement from "./pages/SalesManagement.jsx";
 import Reports from "./pages/Reports";
+import SalesReports from "./pages/SalesReports";
 
 import { ToastContainer } from "react-toastify";
 
@@ -63,6 +64,7 @@ function App() {
         <Route path="/purchase-management" element={<PurchaseManagement/>}/>
         <Route path="/sales-management" element={<SalesManagement/>}/>
         <Route path="/reports" element={<Reports/>}/>
+        <Route path="/reports/sales-reports" element={<SalesReports/>}/>
         <Route
   path="/stock-history"
   element={<StockHistory />}

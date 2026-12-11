@@ -63,7 +63,7 @@ const Reports = () => {
                 </p>
 
                 <button
-                  onClick={() => toast.info("This report will be available soon.")}
+                  onClick={() => report.title === "Sales Reports" ? navigate('/reports/sales-reports') : toast.info("This report will be available soon.")}
                   className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700"
                 >
                   View Report

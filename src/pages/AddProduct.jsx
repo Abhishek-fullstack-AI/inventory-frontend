@@ -58,7 +58,7 @@ useEffect(() => {
           : response.data.categories || []
       );
     } catch (err) {
-      setError(
+      toast.error(
         err.response?.data?.message ||
         "Failed to load categories"
       );
@@ -86,15 +86,15 @@ useEffect(() => {
   if (
     Number(formData.quantity) > 0 &&
     (formData.purchasePrice === "" ||
-      Number(formData.purchasePrice) < 0)
+      Number(formData.purchasePrice) <= 0)
   ) {
-    setError("Please enter a valid Purchase Price per Unit.");
+    toast.error("Please enter a valid Purchase Price per Unit.");
     return;
   }
 
   try {
     if (!user) {
-      setError("Please log in to add a product.");
+      toast.error("Please log in to add a product.");
       return;
     }
 
@@ -114,7 +114,7 @@ useEffect(() => {
     navigate("/products");
 
   } catch (err) {
-    setError(
+    toast.error(
       err.response?.data?.message ||
       "Failed to add product"
     );
