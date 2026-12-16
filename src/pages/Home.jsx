@@ -12,7 +12,7 @@ const Home = () => {
       <header className="bg-slate-900 text-white h-24 flex items-center justify-center relative">
 
         <h1 className="text-3xl font-bold">
-          Inventory Management System
+          Inventory & Business Management System
         </h1>
 
         
@@ -49,7 +49,7 @@ const Home = () => {
       <footer className="bg-slate-900 text-white h-24 flex items-center justify-center">
 
         <p>
-          © 2026 Inventory Management System, All rights reserved.
+          © 2026 Inventory & Business Management System, All rights reserved.
         </p>
 
       </footer>

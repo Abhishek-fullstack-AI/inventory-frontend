@@ -8,6 +8,10 @@ import Header from "../header/Header";
 import Sidebar from "../header/Sidebar";
 import Loader from "../components/Loader";
 
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import ExcelJS from "exceljs";
+
 import {
   BarChart,
   Bar,
@@ -43,6 +47,40 @@ const SalesReports = () => {
 
  const [reportData, setReportData] = useState(null);
  const [loading, setLoading] = useState(false);
+
+
+ 
+const reportPeriodLabel = (() => {
+  if (period === "monthly") {
+    const monthName = new Date(year, month - 1).toLocaleString("en-IN", {
+      month: "long",
+    });
+
+    return `${monthName}, ${year}`;
+  }
+
+  if (period === "quarterly") {
+    return `Q${quarter}, ${year}`;
+  }
+
+  if (period === "yearly") {
+    return `${year}`;
+  }
+
+  if (period === "custom") {
+    const formatDate = (date) =>
+      new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+
+    return `${formatDate(startDate)} - ${formatDate(endDate)}`;
+  }
+
+  return period;
+})();
+
 
  useEffect(() => {
   const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -139,6 +177,206 @@ const chartData = reportData
       },
     ]
   : [];
+
+
+  //Export features
+
+
+const handleExportCSV = () => {
+  if (!reportData) {
+    toast.error("Please generate a report first.");
+    return;
+  }
+
+  const rows = [
+    [`Sales Report for ${reportPeriodLabel}`],
+    ["Reporting Period", period],
+    ["Generated On", new Date().toLocaleDateString("en-IN")],
+    [],
+    ["Metric", "Value"],
+    ["Total Sales", reportData.totalSales],
+    ["Total Revenue (INR)", reportData.totalRevenue],
+    ["Total COGS (INR)", reportData.totalCOGS],
+    ["Gross Profit (INR)", reportData.grossProfit],
+    ["Gross Profit Margin (%)", reportData.grossProfitMargin],
+  ];
+
+  const csvContent = rows
+    .map((row) =>
+      row.map((value) =>
+        `"${String(value ?? "").replace(/"/g, '""')}"`
+      ).join(",")
+    )
+    .join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "Sales_Report.csv";
+  link.click();
+
+  URL.revokeObjectURL(url);
+
+  toast.success("Sales report exported successfully!");
+};
+
+
+
+const handleExportPDF = () => {
+  if (!reportData) {
+    toast.error("Please generate a report first.");
+    return;
+  }
+
+  const doc = new jsPDF();
+
+  // Report title
+  doc.setFontSize(18);
+  doc.setFont("helvetica", "bold");
+
+  doc.text(
+    "Inventory & Business Management",
+    doc.internal.pageSize.getWidth() / 2,
+    20,
+    { align: "center" }
+  );
+
+  doc.setFontSize(14);
+  doc.text(`Sales Report for ${reportPeriodLabel}`, 14, 32);
+
+  // Generation date
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+
+  doc.text(
+    `Generated on: ${new Date().toLocaleDateString("en-IN")}`,
+    14,
+    40
+  );
+
+  // Report summary table
+  autoTable(doc, {
+    startY: 48,
+    head: [["Metric", "Value"]],
+    body: [
+      ["Reporting Period", reportPeriodLabel],
+      ["Total Sales", reportData.totalSales],
+      ["Total Revenue", `Rs. ${Number(reportData.totalRevenue).toLocaleString("en-IN")}`],
+      ["Total COGS", `Rs. ${Number(reportData.totalCOGS).toLocaleString("en-IN")}`],
+      ["Gross Profit", `Rs. ${Number(reportData.grossProfit).toLocaleString("en-IN")}`],
+      ["Gross Profit Margin", `${reportData.grossProfitMargin}%`],
+    ],
+    theme: "grid",
+    headStyles: {
+      fillColor: [37, 99, 235],
+    },
+    styles: {
+      fontSize: 11,
+      cellPadding: 4,
+    },
+  });
+
+  doc.save("Sales_Report.pdf");
+
+  toast.success("Sales PDF exported successfully!");
+};
+
+
+
+
+const handleExportExcel = async () => {
+  if (!reportData) {
+    toast.error("Please generate a report first.");
+    return;
+  }
+
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Sales Report");
+
+  // Report title
+  worksheet.mergeCells("A1:B1");
+  worksheet.getCell("A1").value = "Inventory & Business Management";
+  worksheet.getCell("A1").font = { size: 18, bold: true };
+  worksheet.getCell("A1").alignment = { horizontal: "center" };
+
+  worksheet.mergeCells("A2:B2");
+  worksheet.getCell("A2").value = `Sales Report for ${reportPeriodLabel}`;
+  worksheet.getCell("A2").font = { size: 14, bold: true };
+  worksheet.getCell("A2").alignment = { horizontal: "center" };
+
+  worksheet.addRow([]);
+  worksheet.addRow([
+    "Generated On",
+    new Date().toLocaleDateString("en-IN"),
+  ]);
+
+  worksheet.addRow([
+    "Reporting Period",
+    reportPeriodLabel,
+  ]);
+
+  worksheet.addRow([]);
+
+  // Column headings
+  const headerRow = worksheet.addRow(["Metric", "Value"]);
+
+  headerRow.font = {
+    bold: true,
+    color: { argb: "FFFFFFFF" },
+  };
+
+  headerRow.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF2563EB" },
+  };
+
+  // Report figures
+  worksheet.addRows([
+    ["Total Sales", reportData.totalSales],
+    ["Total Revenue", reportData.totalRevenue],
+    ["Total COGS", reportData.totalCOGS],
+    ["Gross Profit", reportData.grossProfit],
+    ["Gross Profit Margin (%)", reportData.grossProfitMargin],
+  ]);
+
+  // Currency formatting
+[9, 10, 11].forEach((rowNumber) => {
+  worksheet.getCell(`B${rowNumber}`).numFmt = '"₹"#,##,##0.00';
+});
+
+worksheet.getCell("B12").numFmt = '0.00"%"';
+
+  worksheet.columns = [
+    { width: 30 },
+    { width: 25 },
+  ];
+
+  // Download Excel workbook
+  const buffer = await workbook.xlsx.writeBuffer();
+
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "Sales_Report.xlsx";
+  link.click();
+
+  URL.revokeObjectURL(url);
+
+  toast.success("Sales Excel report exported successfully!");
+};
+
+
 
   return (
     
@@ -283,14 +521,41 @@ const chartData = reportData
 )}
 
 
-              <div className="mt-6">
-                <button
-                  className="bg-blue-600 text-white px-5 py-2 rounded-md hover:bg-blue-700"
-                  onClick={handleGenerateReport}
-                >
-                  Generate Report
-                </button>
-              </div>
+
+<div className="flex flex-wrap items-center gap-3 mt-4">
+  <button
+    onClick={handleGenerateReport}
+    disabled={loading}
+    className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 mr-3"
+  >
+    {loading ? "Generating..." : "Generate Report"}
+  </button>
+
+  <button
+    onClick={handleExportCSV}
+    disabled={!reportData}
+    className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 disabled:opacity-50"
+  >
+    Export CSV
+  </button>
+
+  <button
+    onClick={handleExportPDF}
+    disabled={!reportData}
+    className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 disabled:opacity-50"
+  >
+    Export PDF
+  </button>
+
+  <button
+    onClick={handleExportExcel}
+    disabled={!reportData}
+    className="bg-purple-600 text-white px-4 py-2 rounded-md hover:bg-purple-700 disabled:opacity-50"
+  >
+    Export Excel
+  </button>
+</div>
+
          
 {reportData && (
   <>
@@ -402,12 +667,14 @@ const chartData = reportData
        </ResponsiveContainer>
   </div>
   </div>
+
+
 </>
 
 )}
 </div>
         </main>
-{loading && <Loader message="Generating Report..." />}
+{loading && <Loader message="Generating Sales Report..." />}
 
       </div>
       

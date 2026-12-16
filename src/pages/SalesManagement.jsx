@@ -123,6 +123,8 @@ const [toDate, setToDate] = useState("");
     try {
       const token = await user.getIdToken();
 
+      console.log(token);
+
       const response = await axios.post(
         `${import.meta.env.VITE_API_URL}/api/sales`,
         {

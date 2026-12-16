@@ -4,10 +4,6 @@ const Sidebar = () => {
   return (
     <div className="w-64 min-h-screen bg-slate-800 text-white p-5">
 
-      <h2 className="text-xl font-bold mb-8">
-        Inventory System
-      </h2>
-
       <nav className="space-y-3">
 
         <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">

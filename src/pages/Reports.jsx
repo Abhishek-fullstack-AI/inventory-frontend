@@ -36,6 +36,27 @@ const Reports = () => {
     },
   ];
 
+  const ViewReport=(title)=>{
+
+     switch (title) {
+
+  case "Sales Reports":
+    navigate('/reports/sales-reports');
+    break;
+
+  case "Purchase Reports":
+    navigate('/reports/purchase-reports');
+    break;
+
+  case "Stock Reports":
+    navigate('/reports/stock-reports');
+    break;
+
+  default:
+    toast.info("This report will be available soon.");
+}
+  }
+
   return (
     <div className="flex min-h-screen bg-gray-100">
       <Sidebar />
@@ -63,7 +84,7 @@ const Reports = () => {
                 </p>
 
                 <button
-                  onClick={() => report.title === "Sales Reports" ? navigate('/reports/sales-reports') : toast.info("This report will be available soon.")}
+                  onClick={() => ViewReport(report.title)}
                   className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700"
                 >
                   View Report
