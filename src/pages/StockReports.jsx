@@ -8,10 +8,15 @@ import Header from "../header/Header";
 import Sidebar from "../header/Sidebar";
 import Loader from "../components/Loader";
 
+
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import ExcelJS from "exceljs";
+
 const StockReports = () => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [report, setReport] = useState(null);
+  const [reportData, setReportData] = useState(null);
 
   const [period, setPeriod] = useState("monthly");
 const [month, setMonth] = useState(new Date().getMonth() + 1);
@@ -38,7 +43,7 @@ const [endDate, setEndDate] = useState("");
 }, [navigate]);
 
   
-  const generateReport = async () => {
+  const handleGenerateReport = async () => {
   if (period === "custom" && (!startDate || !endDate)) {
     toast.error("Please select both start and end dates.");
     return;
@@ -72,12 +77,305 @@ const [endDate, setEndDate] = useState("");
       }
     );
 
-    setReport(response.data);
+    setReportData(response.data);
+
   } catch (error) {
     toast.error(error.response?.data?.message || "Failed to generate stock report.");
   } finally {
     setLoading(false);
   }
+};
+
+const exportCSV = () => {
+  if (!reportData) {
+    toast.error("Please generate a report first.");
+    return;
+  }
+
+  const reportPeriodLabel =
+    period === "monthly"
+      ? `${new Date(2000, month - 1).toLocaleString("en-IN", {
+          month: "short",
+        })}, ${year}`
+      : period === "quarterly"
+      ? `Q${quarter}, ${year}`
+      : period === "yearly"
+      ? year
+      : `${startDate} to ${endDate}`;
+
+  const rows = [
+    ["Inventory & Business Management System"],
+    [`Stock Report for ${reportPeriodLabel}`],
+    ["Reporting Period", reportPeriodLabel],
+    ["Generated On", new Date().toLocaleDateString("en-IN")],
+    [],
+    ["Metric", "Value"],
+    ["Total Stock In", reportData.totalStockIn],
+    ["Total Stock Out", reportData.totalStockOut],
+    ["Net Stock Movement", reportData.netStockMovement],
+    ["Total Movements", reportData.totalMovements],
+    [],
+    [
+      "Date",
+      "Product",
+      "SKU",
+      "Movement",
+      "Quantity",
+      "Previous Stock",
+      "New Stock",
+      "Reason",
+    ],
+    ...reportData.history.map((item) => [
+      new Date(item.createdAt).toLocaleDateString("en-IN"),
+      item.product?.name || "N/A",
+      item.product?.sku || "N/A",
+      item.movementType === "in" ? "Stock In" : "Stock Out",
+      item.quantity,
+      item.previousQuantity,
+      item.newQuantity,
+      item.reason,
+    ]),
+  ];
+
+  const csvContent =
+    "\uFEFF" +
+    rows
+      .map((row) =>
+        row
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+
+  const blob = new Blob([csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "Stock_Report.csv";
+  link.click();
+
+  URL.revokeObjectURL(url);
+
+  toast.success("Stock report exported successfully!");
+};
+
+const exportPDF = () => {
+  if (!reportData) {
+    toast.error("Please generate a report first.");
+    return;
+  }
+
+  const reportPeriodLabel =
+    period === "monthly"
+      ? `${new Date(2000, month - 1).toLocaleString("en-IN", {
+          month: "short",
+        })}, ${year}`
+      : period === "quarterly"
+      ? `Q${quarter}, ${year}`
+      : period === "yearly"
+      ? year
+      : `${startDate} to ${endDate}`;
+
+  const doc = new jsPDF();
+
+  doc.setFontSize(18);
+  doc.setFont("helvetica", "bold");
+  doc.text("Inventory & Business Management", 105, 20, {
+    align: "center",
+  });
+
+  doc.setFontSize(14);
+  doc.text(`Stock Report for ${reportPeriodLabel}`, 14, 32);
+
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.text(
+    `Generated On: ${new Date().toLocaleDateString("en-IN")}`,
+    14,
+    40
+  );
+
+  autoTable(doc, {
+    startY: 48,
+    head: [["Metric", "Value"]],
+    body: [
+      ["Reporting Period", reportPeriodLabel],
+      ["Total Stock In", reportData.totalStockIn],
+      ["Total Stock Out", reportData.totalStockOut],
+      ["Net Stock Movement", reportData.netStockMovement],
+      ["Total Movements", reportData.totalMovements],
+    ],
+    theme: "grid",
+    headStyles: {
+      fillColor: [37, 99, 235],
+    },
+    styles: {
+      fontSize: 10,
+      cellPadding: 3,
+    },
+  });
+
+  autoTable(doc, {
+    startY: doc.lastAutoTable.finalY + 10,
+    head: [[
+      "Date",
+      "Product",
+      "SKU",
+      "Movement",
+      "Quantity",
+      "Previous Stock",
+      "New Stock",
+      "Reason",
+    ]],
+    body: reportData.history.map((item) => [
+      new Date(item.createdAt).toLocaleDateString("en-IN"),
+      item.product?.name || "N/A",
+      item.product?.sku || "N/A",
+      item.movementType === "in" ? "Stock In" : "Stock Out",
+      item.quantity,
+      item.previousQuantity,
+      item.newQuantity,
+      item.reason,
+    ]),
+    theme: "grid",
+    headStyles: {
+      fillColor: [37, 99, 235],
+    },
+    styles: {
+      fontSize: 8,
+      cellPadding: 2,
+    },
+  });
+
+  doc.save("Stock_Report.pdf");
+
+  toast.success("Stock report exported successfully!");
+};
+
+const exportExcel = async () => {
+  if (!reportData) {
+    toast.error("Please generate a report first.");
+    return;
+  }
+
+  const reportPeriodLabel =
+    period === "monthly"
+      ? `${new Date(2000, month - 1).toLocaleString("en-IN", {
+          month: "short",
+        })}, ${year}`
+      : period === "quarterly"
+      ? `Q${quarter}, ${year}`
+      : period === "yearly"
+      ? year
+      : `${startDate} to ${endDate}`;
+
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Stock Report");
+
+  worksheet.mergeCells("A1:H1");
+  worksheet.getCell("A1").value = "Inventory & Business Management";
+  worksheet.getCell("A1").font = {
+    bold: true,
+    size: 16,
+  };
+  worksheet.getCell("A1").alignment = {
+    horizontal: "center",
+  };
+
+  worksheet.mergeCells("A2:H2");
+  worksheet.getCell("A2").value = `Stock Report for ${reportPeriodLabel}`;
+  worksheet.getCell("A2").font = {
+    bold: true,
+    size: 13,
+  };
+
+  worksheet.addRow([]);
+  worksheet.addRow(["Generated On", new Date().toLocaleDateString("en-IN")]);
+  worksheet.addRow(["Reporting Period", reportPeriodLabel]);
+  worksheet.addRow([]);
+
+  const summaryHeader = worksheet.addRow(["Metric", "Value"]);
+
+  summaryHeader.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  summaryHeader.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF2563EB" },
+  };
+
+  worksheet.addRows([
+    ["Total Stock In", reportData.totalStockIn],
+    ["Total Stock Out", reportData.totalStockOut],
+    ["Net Stock Movement", reportData.netStockMovement],
+    ["Total Movements", reportData.totalMovements],
+  ]);
+
+  worksheet.addRow([]);
+
+  const historyHeader = worksheet.addRow([
+    "Date",
+    "Product",
+    "SKU",
+    "Movement",
+    "Quantity",
+    "Previous Stock",
+    "New Stock",
+    "Reason",
+  ]);
+
+  historyHeader.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  historyHeader.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF2563EB" },
+  };
+
+  reportData.history.forEach((item) => {
+    worksheet.addRow([
+      new Date(item.createdAt).toLocaleDateString("en-IN"),
+      item.product?.name || "N/A",
+      item.product?.sku || "N/A",
+      item.movementType === "in" ? "Stock In" : "Stock Out",
+      item.quantity,
+      item.previousQuantity,
+      item.newQuantity,
+      item.reason,
+    ]);
+  });
+
+  worksheet.columns = [
+    { width: 18 },
+    { width: 38 },
+    { width: 18 },
+    { width: 16 },
+    { width: 14 },
+    { width: 18 },
+    { width: 16 },
+    { width: 28 },
+  ];
+
+  worksheet.views = [{ state: "frozen", ySplit: historyHeader.number }];
+
+  const buffer = await workbook.xlsx.writeBuffer();
+
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "Stock_Report.xlsx";
+  link.click();
+
+  URL.revokeObjectURL(url);
+
+  toast.success("Stock report exported successfully!");
 };
 
   return (
@@ -87,66 +385,235 @@ const [endDate, setEndDate] = useState("");
     <div className="flex-1">
       <Header />
 
-      <main className="p-6">
-        {loading && <Loader message="Generating Stock Report..." />}
+       <div className="p-6">
+      
+        
 
         <h1 className="text-2xl font-bold mb-6">
           Stock Reports
         </h1>
 
-        <div className="bg-white p-6 rounded-lg shadow mb-6">
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">
-      Report Period
-    </label>
+          {/* Report Filters */}
 
-    <select
-      value={period}
-      onChange={(e) => {
-        setPeriod(e.target.value);
-        setReport(null);
-      }}
-      className="border rounded-md p-2 w-full md:w-64"
-    >
-      <option value="monthly">Monthly</option>
-      <option value="quarterly">Quarterly</option>
-      <option value="yearly">Yearly</option>
-      <option value="custom">Custom Date Range</option>
-    </select>
+        <div className="bg-white p-5 rounded-lg shadow mb-6">
+                  <div className="flex flex-wrap items-end gap-4">
+
+            {/* Report Period */}
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Report Period
+              </label>
+
+              <select
+                value={period}
+                onChange={(e) => {
+                  setPeriod(e.target.value);
+                  setReportData(null);
+                }}
+                className="border border-gray-300 rounded-md px-3 py-2"
+              >
+                <option value="monthly">Monthly</option>
+                <option value="quarterly">Quarterly</option>
+                <option value="yearly">Yearly</option>
+                <option value="custom">Custom Date Range</option>
+              </select>
+            </div>
+
+            {/* Month Dropdown */}
+
+            {period === "monthly" && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Month
+                </label>
+
+                <select
+                  value={month}
+                  onChange={(e) => {
+                    setMonth(Number(e.target.value));
+                    setReportData(null);
+                  }}
+                  className="border border-gray-300 rounded-md px-3 py-2"
+                >
+                  {Array.from({ length: 12 }, (_, index) => (
+                    <option key={index + 1} value={index + 1}>
+                      {new Date(2000, index).toLocaleString("en-IN", {
+                        month: "long",
+                      })}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Quarter Dropdown */}
+
+            {period === "quarterly" && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Quarter
+                </label>
+
+                <select
+                  value={quarter}
+                  onChange={(e) => {
+                    setQuarter(Number(e.target.value));
+                    setReportData(null);
+                  }}
+                  className="border border-gray-300 rounded-md px-3 py-2"
+                >
+                  <option value={1}>Q1 (Jan - Mar)</option>
+                  <option value={2}>Q2 (Apr - Jun)</option>
+                  <option value={3}>Q3 (Jul - Sep)</option>
+                  <option value={4}>Q4 (Oct - Dec)</option>
+                </select>
+              </div>
+            )}
+
+            {/* Year Dropdown */}
+
+            {period !== "custom" && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Year
+                </label>
+
+                <select
+                  value={year}
+                  onChange={(e) => {
+                    setYear(Number(e.target.value));
+                    setReportData(null);
+                  }}
+                  className="border border-gray-300 rounded-md px-3 py-2"
+                >
+                  {Array.from({ length: 6 }, (_, index) => {
+
+                    const selectedYear =
+                      new Date().getFullYear() - index;
+
+                    return (
+                      <option key={selectedYear} value={selectedYear}>
+                        {selectedYear}
+                      </option>
+                    );
+
+                  })}
+                </select>
+              </div>
+            )}
+
+            {/* Custom Date Range */}
+
+            {period === "custom" && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Start Date
+                  </label>
+
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => {
+                      setStartDate(e.target.value);
+                      setReportData(null);
+                    }}
+                    className="border border-gray-300 rounded-md px-3 py-2"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    End Date
+                  </label>
+
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => {
+                      setEndDate(e.target.value);
+                      setReportData(null);
+                    }}
+                    className="border border-gray-300 rounded-md px-3 py-2"
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Generate Report Button */}
+
+           <div className="flex flex-wrap gap-2">
+  <button
+    onClick={handleGenerateReport}
+    disabled={loading}
+    className="bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700  mr-7"
+  >
+    {loading ? "Generating..." : "Generate Report"}
+  </button>
+   <button
+    onClick={exportCSV}
+    disabled={!reportData}
+    className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+  >
+    Export CSV
+  </button>
+
+  <button
+    onClick={exportPDF}
+    disabled={!reportData}
+    className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+  >
+    Export PDF
+  </button>
+
+  <button
+    onClick={exportExcel}
+    disabled={!reportData}
+    className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+  >
+    Export Excel
+  </button>
+  
   </div>
 
-  {report && (
+  </div>
+   </div>
+
+     {reportData && (
   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <div className="bg-white p-5 rounded-lg shadow">
       <h3 className="text-gray-500 text-sm">Total Stock In</h3>
       <p className="text-2xl font-bold text-green-600 mt-2">
-        {report.totalStockIn.toLocaleString("en-IN")}
+        {reportData.totalStockIn.toLocaleString("en-IN")}
       </p>
     </div>
 
     <div className="bg-white p-5 rounded-lg shadow">
       <h3 className="text-gray-500 text-sm">Total Stock Out</h3>
       <p className="text-2xl font-bold text-red-600 mt-2">
-        {report.totalStockOut.toLocaleString("en-IN")}
+        {reportData.totalStockOut.toLocaleString("en-IN")}
       </p>
     </div>
 
     <div className="bg-white p-5 rounded-lg shadow">
       <h3 className="text-gray-500 text-sm">Net Stock Movement</h3>
       <p className="text-2xl font-bold mt-2">
-        {report.netStockMovement.toLocaleString("en-IN")}
+        {reportData.netStockMovement.toLocaleString("en-IN")}
       </p>
     </div>
 
     <div className="bg-white p-5 rounded-lg shadow">
       <h3 className="text-gray-500 text-sm">Total Movements</h3>
       <p className="text-2xl font-bold text-blue-600 mt-2">
-        {report.totalMovements.toLocaleString("en-IN")}
+        {reportData.totalMovements.toLocaleString("en-IN")}
       </p>
     </div>
   </div>
 )}
-  {report && (
+
+     {loading && <Loader message="Generating Stock Report..." />}
+  {reportData && (
   <div className="bg-white rounded-lg shadow p-6">
     <h2 className="text-lg font-semibold mb-4">
   Stock Movement Details for{" "}
@@ -177,8 +644,8 @@ const [endDate, setEndDate] = useState("");
         </thead>
 
         <tbody>
-          {report.history.length > 0 ? (
-            report.history.map((item) => (
+          {reportData.history.length > 0 ? (
+            reportData.history.map((item) => (
               <tr key={item._id} className="border-b">
                 <td className="p-3">
                   {new Date(item.createdAt).toLocaleDateString("en-IN")}
@@ -233,121 +700,9 @@ const [endDate, setEndDate] = useState("");
 )}
 </div>
 
-{period === "monthly" && (
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">
-      Select Month
-    </label>
 
-    <select
-      value={month}
-      onChange={(e) => {
-        setMonth(Number(e.target.value));
-        setReport(null);
-      }}
-      className="border rounded-md p-2 w-full md:w-64"
-    >
-      {Array.from({ length: 12 }, (_, i) => (
-        <option key={i + 1} value={i + 1}>
-          {new Date(2000, i).toLocaleString("en-US", {
-            month: "long",
-          })}
-        </option>
-      ))}
-    </select>
-  </div>
-)}
-{period === "quarterly" && (
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">
-      Select Quarter
-    </label>
+</div>
 
-    <select
-      value={quarter}
-      onChange={(e) => {
-        setQuarter(Number(e.target.value));
-        setReport(null);
-      }}
-      className="border rounded-md p-2 w-full md:w-64"
-    >
-      <option value={1}>Q1 (January - March)</option>
-      <option value={2}>Q2 (April - June)</option>
-      <option value={3}>Q3 (July - September)</option>
-      <option value={4}>Q4 (October - December)</option>
-    </select>
-  </div>
-)}
-{period === "custom" && (
-  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-    <div>
-      <label className="block text-sm font-medium mb-2">
-        Start Date
-      </label>
-
-      <input
-        type="date"
-        value={startDate}
-        onChange={(e) => {
-          setStartDate(e.target.value);
-          setReport(null);
-        }}
-        className="border rounded-md p-2 w-full"
-      />
-    </div>
-
-    <div>
-      <label className="block text-sm font-medium mb-2">
-        End Date
-      </label>
-
-      <input
-        type="date"
-        value={endDate}
-        onChange={(e) => {
-          setEndDate(e.target.value);
-          setReport(null);
-        }}
-        className="border rounded-md p-2 w-full"
-      />
-    </div>
-  </div>
-)}
-{period !== "custom" && (
-  <div className="mb-4">
-    <label className="block text-sm font-medium mb-2">
-      Select Year
-    </label>
-
-    <select
-      value={year}
-      onChange={(e) => {
-        setYear(Number(e.target.value));
-        setReport(null);
-      }}
-      className="border rounded-md p-2 w-full md:w-64"
-    >
-      {Array.from({ length: 6 }, (_, i) => {
-        const yearOption = new Date().getFullYear() - i;
-
-        return (
-          <option key={yearOption} value={yearOption}>
-            {yearOption}
-          </option>
-        );
-      })}
-    </select>
-  </div>
-)}
-<button
-  onClick={generateReport}
-  disabled={loading || !user}
-  className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50"
->
-  Generate Report
-</button>
-      </main>
-    </div>
   </div>
 );
 };

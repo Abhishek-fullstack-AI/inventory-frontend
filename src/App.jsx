@@ -31,6 +31,7 @@ import Reports from "./pages/Reports";
 import SalesReports from "./pages/SalesReports";
 import PurchaseReports from "./pages/PurchaseReports";
 import StockReports from "./pages/StockReports";
+import CustomerReports from "./pages/CustomerReports";
 
 import { ToastContainer } from "react-toastify";
 
@@ -70,7 +71,7 @@ function App() {
         <Route path="/reports/sales-reports" element={<SalesReports/>}/>
         <Route path="/reports/purchase-reports" element={<PurchaseReports/>}/>
         <Route path="/reports/stock-reports" element={<StockReports/>}/>
-
+        <Route path="/reports/customer-reports" element={<CustomerReports/>}/>
         <Route
   path="/stock-history"
   element={<StockHistory />}

@@ -25,11 +25,6 @@ const Reports = () => {
       color: "bg-orange-100 text-orange-700",
     },
     {
-      title: "Product Reports",
-      description: "View product quantities, stock values, and category information.",
-      color: "bg-purple-100 text-purple-700",
-    },
-    {
       title: "Customer Reports",
       description: "View customer-wise sales history and spending information.",
       color: "bg-pink-100 text-pink-700",
@@ -50,6 +45,10 @@ const Reports = () => {
 
   case "Stock Reports":
     navigate('/reports/stock-reports');
+    break;
+
+  case "Customer Reports":
+    navigate('/reports/customer-reports');
     break;
 
   default:
