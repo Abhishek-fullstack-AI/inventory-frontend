@@ -33,7 +33,7 @@ const totalAmount = purchaseItems.reduce((total, item) => total + item.subtotal,
 
 const handleAddProduct = () => {
   if (!selectedProduct || !quantity || !purchasePrice) {
-    alert("Please select a product and enter quantity and purchase price");
+    toast.error("Please select a product and enter quantity and purchase price");
     return;
   }
 
@@ -41,12 +41,12 @@ const handleAddProduct = () => {
   const price = Number(purchasePrice);
 
   if (!Number.isInteger(stockQuantity) || stockQuantity <= 0) {
-    alert("Quantity must be a positive whole number");
+    toast.error("Quantity must be a positive whole number");
     return;
   }
 
   if (!Number.isFinite(price) || price < 0) {
-    alert("Please enter a valid purchase price");
+    toast.error("Please enter a valid purchase price");
     return;
   }
 
@@ -55,7 +55,7 @@ const handleAddProduct = () => {
   );
 
   if (!product) {
-    alert("Product not found");
+    toast.error("Product not found");
     return;
   }
 
@@ -64,7 +64,7 @@ const handleAddProduct = () => {
   );
 
   if (existingItem) {
-    alert("This product has already been added");  
+    toast.error("This product has already been added");  
     return;
   }
 
@@ -94,12 +94,12 @@ const handleAddProduct = () => {
 
 const handleCreatePurchase = async () => {
   if (!selectedSupplier) {
-    alert("Please select a supplier");
+    toast.error("Please select a supplier");
     return;
   }
 
   if (purchaseItems.length === 0) {
-    alert("Please add at least one product");
+    toast.error("Please add at least one product");
     return;
   }
 
@@ -128,15 +128,16 @@ const handleCreatePurchase = async () => {
     setSelectedSupplier("");
     setPurchaseItems([]);
 
-    //alert("Purchase created successfully");
+    //toast.success("Purchase created successfully");
 
     toast.success("Purchase details created successfully");
 
   } catch (error) {
     console.error("Error creating purchase:", error);
 
-    alert(
-      error.response?.data?.message || "Failed to create purchase"
+    toast.error(
+      //error.response?.data?.message || "Failed to create purchase"
+       error.response?.data?.error || "Failed to create purchase"
     );
   }
 };
@@ -169,16 +170,16 @@ const handleUpdatePurchaseStatus = async (purchaseId, status) => {
       )
     );
 
-    //alert(response.data.message);
+    //toast.success(response.data.message);
 
     toast.success(response.data.message);
 
   } catch (error) {
     console.error("Error updating purchase status:", error);
 
-    alert(
-      error.response?.data?.message ||
-      "Failed to update purchase status"
+    toast.error(
+     // error.response?.data?.message ||"Failed to update purchase status"
+      error.response?.data?.error || "Failed to update purchase status"
     );
   }
 };
@@ -223,7 +224,7 @@ setProducts(productResponse.data);
 
 
       } catch (error) {
-        console.error("Error fetching purchases:", error);
+        toast.error(error.response?.data?.error || "Error fetching purchases");
       } finally {
         setLoading(false);
       }

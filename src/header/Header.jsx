@@ -1,35 +1,80 @@
-import axios from 'axios';
+
+import { useEffect, useState } from "react";
+import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { signOut } from "firebase/auth";
+import { signOut, onAuthStateChanged } from "firebase/auth";
 import { auth } from "../firebase";
 
-const Header = ({user}) => {
-
-  //const username = localStorage.getItem("username");
+const Header = ({ user }) => {
 
   const navigate = useNavigate();
 
-  
+  const [headerUser, setHeaderUser] = useState(null);
 
-const handleLogout = async () => {
+  // Fetch logged-in user's profile when the page
+  // does not provide a user object.
 
-  try {
+  useEffect(() => {
 
-    await signOut(auth);
-    
-    //window.location.href = "/login";
+    if (user?.name) {
+      setHeaderUser(user);
+      return;
+    }
 
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
 
-    navigate("/login");
+      if (!currentUser) {
+        setHeaderUser(null);
+        return;
+      }
 
-  } catch (err) {
+      try {
 
-    console.error("Logout failed:", err);
-  }
-};
+        const token = await currentUser.getIdToken();
 
+        const res = await axios.get(
+          `${import.meta.env.VITE_API_URL}/api/users/currentUser`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        setHeaderUser(res.data);
+
+      } catch (err) {
+
+        console.error("Unable to fetch header user:", err);
+
+      }
+
+    });
+
+    return () => unsubscribe();
+
+  }, [user]);
+
+  const displayUser = user?.name ? user : headerUser;
+
+  const handleLogout = async () => {
+
+    try {
+
+      await signOut(auth);
+
+      navigate("/login");
+
+    } catch (err) {
+
+      console.error("Logout failed:", err);
+
+    }
+
+  };
 
   return (
+
     <header className="h-16 bg-white shadow flex items-center justify-between px-6">
 
       {/* Centre */}
@@ -40,10 +85,13 @@ const handleLogout = async () => {
       {/* Right side */}
       <div className="flex items-center gap-5">
 
-       <span className="bg-blue-100 text-blue-700 px-4 py-2 rounded-full font-semibold shadow-sm flex items-center gap-2">
-       <span className="text-lg">👤</span>
-        {user?.name || "User"}
-       </span>
+        <span className="bg-blue-100 text-blue-700 px-4 py-2 rounded-full font-semibold shadow-sm flex items-center gap-2">
+
+          <span className="text-lg">👤</span>
+
+          {displayUser?.name || "Loading..."}
+
+        </span>
 
         <button
           onClick={handleLogout}
@@ -55,7 +103,9 @@ const handleLogout = async () => {
       </div>
 
     </header>
+
   );
+
 };
 
 export default Header;

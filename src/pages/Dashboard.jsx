@@ -155,6 +155,52 @@ console.log("PRODUCT COUNT:", res.data.length);
 }, [navigate]);
 
 
+
+// TEMPORARY: Stock Reconciliation API Test
+
+// const handleTestReconciliation = async () => {
+//   try {
+//     const currentUser = auth.currentUser;
+
+//     if (!currentUser) {
+//       throw new Error("Please log in first.");
+//     }
+
+//     const token = await currentUser.getIdToken();
+
+//     const response = await axios.get(
+//       `${import.meta.env.VITE_API_URL}/api/products/stock-reconciliation`,
+//       {
+//         headers: {
+//           Authorization: `Bearer ${token}`,
+//         },
+//       }
+//     );
+
+//     console.log("STOCK RECONCILIATION SUMMARY:", response.data.summary);
+
+//     console.log(
+//       "STOCK RECONCILIATION DETAILS:",
+//       response.data.reconciliation
+//     );
+
+//     console.log("COMPLETE AUDIT RESPONSE:", response.data);
+
+//     alert("Stock reconciliation audit completed. Check the browser console.");
+
+//   } catch (err) {
+//     console.error("Stock reconciliation failed:", err);
+
+//     alert(
+//       err.response?.data?.message ||
+//       err.message ||
+//       "Stock reconciliation failed."
+//     );
+//   }
+// };
+
+
+
 //AI inventory insights
 
 const handleGenerateInsights = async () => {
@@ -226,7 +272,14 @@ const handleGenerateInsights = async () => {
 
   <h2 className="text-2xl font-bold text-slate-700 mb-6">
     Dashboard
-  </h2>
+  </h2>{/*
+
+  <button
+  onClick={handleTestReconciliation}
+  className="mb-6 rounded-lg bg-orange-600 px-5 py-2 text-white hover:bg-orange-700"
+>
+  Test Stock Reconciliation
+</button>*/}
 
   <div className="bg-white p-6 rounded-lg shadow mb-6">
     <h3 className="text-xl font-semibold mb-2">
