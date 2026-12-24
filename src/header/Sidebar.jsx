@@ -51,6 +51,13 @@ const Sidebar = () => {
     user?.isAdmin ||
     ["Procurement", "Accounts"].includes(user?.department);
 
+// Supplier link permissions
+// Only Admin, Procurement and Accounts can access Suppliers
+
+const canAccessSuppliers =
+  user?.isAdmin ||
+  ["Procurement", "Accounts"].includes(user?.department);
+
   return (
     <div className="w-64 min-h-screen bg-slate-800 text-white p-5">
 
@@ -80,9 +87,11 @@ const Sidebar = () => {
           <Link to="/ai-assistant">AI Inventory Assistant</Link>
         </div>
 
-        <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
-          <Link to="/suppliers">Suppliers</Link>
-        </div>
+       {canAccessSuppliers && (
+          <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
+            <Link to="/suppliers">Suppliers</Link>
+          </div>
+       )}
 
         <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
           <Link to="/customers">Customers</Link>
