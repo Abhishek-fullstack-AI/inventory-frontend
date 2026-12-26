@@ -16,7 +16,16 @@ const CustomerManagement = () => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [customers, setCustomers] = useState([]);
+  const canViewCustomers =
+  user?.isAdmin ||
+  ["Sales", "Accounts", "Management"].includes(user?.department);
 
+const canManageCustomers =
+  user?.isAdmin ||
+  user?.department === "Sales";
+
+const canDeleteCustomers =
+  user?.isAdmin;
 
 
 useEffect(() => {
@@ -26,35 +35,40 @@ useEffect(() => {
       return;
     }
 
-    setUser(currentUser);
+    try {
+      const token = await currentUser.getIdToken();
 
-  const fetchCustomers = async () => {
-        try {
-          const token = await currentUser.getIdToken();
-
-          const res = await axios.get(
-            `${import.meta.env.VITE_API_URL}/api/customers`,
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-            }
-          );
-
-          setCustomers(res.data);
-
-        } catch (err) {
-          console.error("Unable to fetch customers:", err);
-        } finally {
-          setLoading(false);
+      // Fetch MongoDB user details
+      const userRes = await axios.get(
+        `${import.meta.env.VITE_API_URL}/api/users/currentUser`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         }
-      };
+      );
 
-      
-     fetchCustomers();
+      setUser(userRes.data);
 
+      // Fetch customers
+      const customerRes = await axios.get(
+        `${import.meta.env.VITE_API_URL}/api/customers`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setCustomers(customerRes.data);
+
+    } catch (err) {
+      console.error("Unable to fetch customer data:", err);
+      toast.error("Unable to load customer data.");
+    } finally {
+      setLoading(false);
+    }
   });
-
 
   return () => unsubscribe();
 
@@ -107,6 +121,31 @@ const handleDelete = async(id)=>{
   }
 }
 
+const testDeleteCustomerPermission = async () => {
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const customerId = customers[0]._id;
+
+    await axios.delete(
+      `${import.meta.env.VITE_API_URL}/api/customers/${customerId}`,
+      {
+        headers: { Authorization: `Bearer ${token}` }
+      }
+    );
+
+    toast.error("Delete was unexpectedly allowed!");
+
+  } catch (error) {
+    if (error.response?.status === 403) {
+      toast.success("Backend RBAC working: Delete blocked (403).");
+    } else {
+      toast.error(`Unexpected response: ${error.response?.status || "Network error"}`);
+    }
+  }
+};
+
+
+
   return (
   <div className="min-h-screen flex bg-slate-100">
 
@@ -122,10 +161,13 @@ const handleDelete = async(id)=>{
             Customer Management
           </h1>
 
+
+  {canManageCustomers  && (
             <button onClick={() => navigate("/add-customer")} className="bg-blue-600 text-white px-5 py-2 rounded-md hover:bg-blue-700"
   >
     Add Customer
   </button>
+  )}
   </div>
 
 
@@ -145,8 +187,9 @@ const handleDelete = async(id)=>{
           <th className="border border-gray-300 px-4 py-3">Phone</th>
           <th className="border border-gray-300 px-4 py-3">City</th>
           <th className="border border-gray-300 px-4 py-3">Country</th>
+          {canManageCustomers  && (
           <th className="border border-gray-300 px-4 py-3 text-left">Actions</th>
-
+          )}
         </tr>
       </thead>
 
@@ -159,7 +202,10 @@ const handleDelete = async(id)=>{
               <td className="border border-gray-300 px-4 py-3">{customer.phone}</td>
               <td className="border border-gray-300 px-4 py-3">{customer.city}</td>
               <td className="border border-gray-300 px-4 py-3">{customer.country}</td>
-                <td className="border border-gray-300 px-4 py-3">
+                
+       {canManageCustomers && (
+          <td className="border border-gray-300 px-4 py-3">   
+      
         <div className="flex gap-2">
           <button
             onClick={() => navigate(`/edit-customer/${customer._id}`)}
@@ -167,15 +213,19 @@ const handleDelete = async(id)=>{
           >
             Edit
           </button>
-
+        
+       {canDeleteCustomers && (
           <button
             onClick={() => handleDelete(customer._id)}
             className="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
           >
             Delete
           </button>
+          )}
         </div>
+         
       </td>
+      )}
             </tr>
           ))
         ) : (

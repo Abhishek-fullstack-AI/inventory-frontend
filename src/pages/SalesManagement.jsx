@@ -45,6 +45,15 @@ const [toDate, setToDate] = useState("");
     0
   );
 
+
+  const canViewSales =
+      user?.isAdmin ||
+      ["Sales", "Accounts", "Management"].includes(user?.department);
+
+const canCreateSale =
+  user?.isAdmin ||
+  user?.department === "Sales";
+
   // Adds a product to the sale.
   const handleAddProduct = () => {
     if (!selectedProduct || !quantity || sellingPrice === "") {
@@ -121,9 +130,9 @@ const [toDate, setToDate] = useState("");
     }
 
     try {
-      const token = await user.getIdToken();
+      const token = await auth.currentUser.getIdToken();
 
-      console.log(token);
+      //console.log(token);
 
       const response = await axios.post(
         `${import.meta.env.VITE_API_URL}/api/sales`,
@@ -520,6 +529,18 @@ useEffect(() => {
     try {
       const token = await currentUser.getIdToken();
 
+      // Fetch MongoDB user details
+      const userRes = await axios.get(
+        `${import.meta.env.VITE_API_URL}/api/users/currentUser`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setUser(userRes.data);
+
       const config = {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -607,6 +628,46 @@ const monthlyRevenue = monthlySales.reduce(
   0
 );
 
+const testAccountsCreateSale = async () => {
+  try {
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+      console.error("No authenticated Firebase user found.");
+      return;
+    }
+
+    const token = await currentUser.getIdToken();
+
+    await axios.post(
+      `${import.meta.env.VITE_API_URL}/api/sales`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    console.error("RBAC FAILED: Accounts user was allowed to create a sale!");
+
+  } catch (error) {
+    if (error.response?.status === 403) {
+      console.log("RBAC WORKING: Accounts user denied Create Sale (403).");
+      toast.success("RBAC working: Accounts cannot create sales.");
+    } else {
+      console.error("Unexpected test result:", {
+        status: error.response?.status,
+        response: error.response?.data,
+        message: error.message,
+      });
+
+      toast.error(
+        `Unexpected result: ${error.response?.status || "Network Error"}`
+      );
+    }
+  }
+};
 
 //This calculates which five sales records should appear on the current page.
 
@@ -636,6 +697,8 @@ const currentSales = filteredSales.slice(
 
 const totalPages = Math.ceil(filteredSales.length / salesPerPage);
 
+
+
   return (
     <div className="flex min-h-screen bg-gray-100">
       <Sidebar />
@@ -645,8 +708,20 @@ const totalPages = Math.ceil(filteredSales.length / salesPerPage);
 
         <div className="p-6">
           <h1 className="text-2xl font-bold mb-6">
-            Sales Management
+            Sales Management 
+
+                  {user?.department === "Accounts" && (
+  <button
+    type="button"
+    onClick={testAccountsCreateSale}
+    className="bg-red-600 text-white px-4 py-2 rounded"
+  >
+    Test Accounts Create Permission
+  </button>
+)}
           </h1>
+
+    
 
           {/* Sales Summary Cards */}
 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
@@ -689,6 +764,9 @@ const totalPages = Math.ceil(filteredSales.length / salesPerPage);
 </div>
 
           {/* Create Sale Form */}
+          {canCreateSale && (
+
+          
           <div className="bg-white p-6 rounded-lg shadow-md mb-8">
 
             <h2 className="text-xl font-semibold mb-5">
@@ -790,6 +868,8 @@ const totalPages = Math.ceil(filteredSales.length / salesPerPage);
             </div>
 
             <div className="flex items-center gap-4">
+
+           
               <button
                 type="button"
                 onClick={handleAddProduct}
@@ -806,6 +886,7 @@ const totalPages = Math.ceil(filteredSales.length / salesPerPage);
               >
                 Confirm Sale
               </button>
+
             </div>
 
             {/* Products Added to Sale */}
@@ -851,6 +932,8 @@ const totalPages = Math.ceil(filteredSales.length / salesPerPage);
               </div>
             )}
           </div>
+
+          )}
 
           {/* Sales History */}
           <div className="bg-white p-6 rounded-lg shadow-md">

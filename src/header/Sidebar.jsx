@@ -4,6 +4,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import axios from "axios";
 
 import { auth } from "../firebase";
+import { toast } from "react-toastify";
 
 const Sidebar = () => {
 
@@ -36,6 +37,7 @@ const Sidebar = () => {
 
       } catch (error) {
         console.error("Error fetching Sidebar user:", error);
+        toast.error("Error fetching Sidebar user");
       }
 
     });
@@ -57,6 +59,19 @@ const Sidebar = () => {
 const canAccessSuppliers =
   user?.isAdmin ||
   ["Procurement", "Accounts"].includes(user?.department);
+
+  //Customer link permissions
+  //Admin,Sales,Accounts,Management can access Suppliers
+
+  const canAccessCustomers = 
+     user?.isAdmin || ["Sales", "Accounts","Management"].includes(user?.department);
+
+  //Sales link permissions
+  //Admin,Sales,Accounts,Management can access Sales
+
+  const canAccessSales =
+      user?.isAdmin ||
+      ["Sales", "Accounts", "Management"].includes(user?.department);   
 
   return (
     <div className="w-64 min-h-screen bg-slate-800 text-white p-5">
@@ -93,9 +108,11 @@ const canAccessSuppliers =
           </div>
        )}
 
+       {canAccessCustomers && (
         <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
           <Link to="/customers">Customers</Link>
         </div>
+        )}
 
         {canAccessPurchases && (
           <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
@@ -103,10 +120,13 @@ const canAccessSuppliers =
           </div>
         )}
 
+
+      {canAccessSales && (
         <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
           <Link to="/sales-management">Sales</Link>
         </div>
-
+       )}
+      
         <div className="px-3 py-2 rounded hover:bg-slate-700 cursor-pointer">
           <Link to="/reports">Reports</Link>
         </div>
